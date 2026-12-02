@@ -12,6 +12,8 @@ from time import perf_counter
 from re import sub, compile, match
 from inspect import stack
 import sys
+import os
+import traceback
 from pathlib import Path
 from typing import Final, Pattern, Never
 from PIL import Image as PILImage
@@ -288,12 +290,25 @@ def animation(isAnimated: bool):
     return _ani
 
 # event
+def _submit_task(func, *args, **kwargs):
+    def _worker():
+        try:
+            func(*args, **kwargs)
+        except Exception:
+            exc_info = sys.exc_info()
+            if Window._root:
+                Window._root.after(0, lambda: Window._root.report_callback_exception(*exc_info))
+            else:
+                traceback.print_exception(*exc_info)
+                os._exit(1)
+    _executor.submit(_worker)
+
 def mouseMoved(func):
     def _reg(*args, **kwargs):
         def tmp():
             if not _mouse.isPressed:
                 if 0 < _mouse.X < Window._canvas_width and 0 < _mouse.Y < Window._canvas_height:
-                    _executor.submit(lambda:func(*args, **kwargs))
+                    _submit_task(func, *args, **kwargs)
         Window.CANVAS().bind("<Motion>", tmp())
     return _reg
 
@@ -302,7 +317,7 @@ def mousePressed(func):
         def tmp():
             if _mouse.isPressed and not _mouse._is_pressed_before:
                 _mouse._is_pressed_before = True
-                _executor.submit(lambda:func(*args, **kwargs))
+                _submit_task(func, *args, **kwargs)
         Window.CANVAS().bind("<ButtonPress>", tmp())
     return _reg
 
@@ -311,7 +326,8 @@ def mouseReleased(func):
         def tmp():
             if _mouse._is_released_before:
                 _mouse._is_released_before = False
-                _executor.submit(lambda:func(*args, **kwargs))
+                _submit_task(func, *args, **kwargs)
+                
         Window.CANVAS().bind("<ButtonRelease>", tmp())
     return _reg
 
@@ -329,7 +345,7 @@ def keyPressed(func):
         def tmp():
             if _keyboard.isPressed and not _keyboard._is_pressed_before:
                 _keyboard._is_pressed_before = True
-                _executor.submit(lambda:func(*args, **kwargs))
+                _submit_task(func, *args, **kwargs)
         Window.CANVAS().bind("<KeyPressed>", tmp())
     return _reg
 
@@ -338,7 +354,7 @@ def keyReleased(func):
         def tmp():
             if _keyboard._is_released_before:
                 _keyboard._is_released_before = False
-                _executor.submit(lambda:func(*args, **kwargs))
+                _submit_task(func, *args, **kwargs)
         Window.CANVAS().bind("<KeyRelease>", tmp())
     return _reg
 
@@ -457,8 +473,7 @@ class Window:
         return cls._instance
     
     def _handle_exception(self, exc, val, tb):
-        # if not _Config.IS_ALL_TRACE : _TraceBack()
-        sys.traceback.print_exception(exc, val, tb)
+        traceback.print_exception(exc, val, tb)
         self._root.destroy()
      
     def __init__(self, width: int =500, height: int =500, background: str ="white") -> 'Window':
