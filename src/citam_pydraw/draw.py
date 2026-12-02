@@ -12,6 +12,8 @@ from time import perf_counter
 from re import sub, compile, match
 from inspect import stack
 import sys
+import os
+import traceback
 from pathlib import Path
 from typing import Final, Pattern, Never
 from PIL import Image as PILImage
@@ -25,7 +27,7 @@ def allTraceBack():
 def _TraceBack(level=2,limit=0):
     sys.tracebacklimit=limit
     print("\nTraceback (most recent call last):")
-    print("File \"" + stack()[level].filename + "\", line " + str(stack()[level].lineno) + ", in " + str(stack()[level][3])+"\n   " + sub("(\[)|(\])|(')|(\")",'',str(stack()[level][4]))[:-2])
+    print("File \"" + stack()[level].filename + "\", line " + str(stack()[level].lineno) + ", in " + str(stack()[level][3])+"\n   " + sub("^(\[)|(\])$|(')|(\")",'',str(stack()[level][4]))[:-2])
 
 # animation
 class _Config:
@@ -234,28 +236,35 @@ _executor = ThreadPoolExecutor(max_workers=6)
 
 # Exception
 class ColorError(Exception):
+    __module__ = "builtins"
     pass
 
 class FontError(Exception):
+    __module__ = "builtins"
     pass
 
 class ShapeError(Exception):
+    __module__ = "builtins"
     pass
 
 class FileTypeError(Exception):
+    __module__ = "builtins"
     pass
 
 class BackgroundException(Exception):
+    __module__ = "builtins"
     pass
 
 class NotFoundFunction(Exception):
+    __module__ = "builtins"
     pass
 
 class LoadingException(Exception):
+    __module__ = "builtins"
     pass
 
-
 class ProcessingIsLaggy(Exception):
+    __module__ = "builtins"
     pass
 
 def _checkColor(arg):
@@ -288,12 +297,25 @@ def animation(isAnimated: bool):
     return _ani
 
 # event
+def _submit_task(func, *args, **kwargs):
+    def _worker():
+        try:
+            func(*args, **kwargs)
+        except Exception:
+            exc_info = sys.exc_info()
+            if Window._root:
+                Window._root.after(0, lambda: Window._root.report_callback_exception(*exc_info))
+            else:
+                traceback.print_exception(*exc_info)
+                os._exit(1)
+    _executor.submit(_worker)
+
 def mouseMoved(func):
     def _reg(*args, **kwargs):
         def tmp():
             if not _mouse.isPressed:
                 if 0 < _mouse.X < Window._canvas_width and 0 < _mouse.Y < Window._canvas_height:
-                    _executor.submit(lambda:func(*args, **kwargs))
+                    _submit_task(func, *args, **kwargs)
         Window.CANVAS().bind("<Motion>", tmp())
     return _reg
 
@@ -302,7 +324,7 @@ def mousePressed(func):
         def tmp():
             if _mouse.isPressed and not _mouse._is_pressed_before:
                 _mouse._is_pressed_before = True
-                _executor.submit(lambda:func(*args, **kwargs))
+                _submit_task(func, *args, **kwargs)
         Window.CANVAS().bind("<ButtonPress>", tmp())
     return _reg
 
@@ -311,7 +333,8 @@ def mouseReleased(func):
         def tmp():
             if _mouse._is_released_before:
                 _mouse._is_released_before = False
-                _executor.submit(lambda:func(*args, **kwargs))
+                _submit_task(func, *args, **kwargs)
+                
         Window.CANVAS().bind("<ButtonRelease>", tmp())
     return _reg
 
@@ -329,7 +352,7 @@ def keyPressed(func):
         def tmp():
             if _keyboard.isPressed and not _keyboard._is_pressed_before:
                 _keyboard._is_pressed_before = True
-                _executor.submit(lambda:func(*args, **kwargs))
+                _submit_task(func, *args, **kwargs)
         Window.CANVAS().bind("<KeyPressed>", tmp())
     return _reg
 
@@ -338,7 +361,7 @@ def keyReleased(func):
         def tmp():
             if _keyboard._is_released_before:
                 _keyboard._is_released_before = False
-                _executor.submit(lambda:func(*args, **kwargs))
+                _submit_task(func, *args, **kwargs)
         Window.CANVAS().bind("<KeyRelease>", tmp())
     return _reg
 
@@ -455,6 +478,10 @@ class Window:
         if not cls._instance:
             cls._instance = super(Window, cls).__new__(cls)
         return cls._instance
+    
+    def _handle_exception(self, exc, val, tb):
+        traceback.print_exception(exc, val, tb)
+        self._root.destroy()
      
     def __init__(self, width: int =500, height: int =500, background: str ="white") -> 'Window':
         self.title_text = None
@@ -467,6 +494,7 @@ class Window:
         _checkColor(background)
         
         Window._root = tkinter.Tk()
+        self._root.report_callback_exception = self._handle_exception
         _Config.FONTS = list(font.families(Window._root))
         Window._root.resizable(width=False, height=False)
         Window._root.geometry('{}x{}+0+0'.format(str(Window._canvas_width), str(Window._canvas_height)))
