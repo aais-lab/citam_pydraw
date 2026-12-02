@@ -236,28 +236,35 @@ _executor = ThreadPoolExecutor(max_workers=6)
 
 # Exception
 class ColorError(Exception):
+    __module__ = "builtins"
     pass
 
 class FontError(Exception):
+    __module__ = "builtins"
     pass
 
 class ShapeError(Exception):
+    __module__ = "builtins"
     pass
 
 class FileTypeError(Exception):
+    __module__ = "builtins"
     pass
 
 class BackgroundException(Exception):
+    __module__ = "builtins"
     pass
 
 class NotFoundFunction(Exception):
+    __module__ = "builtins"
     pass
 
 class LoadingException(Exception):
+    __module__ = "builtins"
     pass
 
-
 class ProcessingIsLaggy(Exception):
+    __module__ = "builtins"
     pass
 
 def _checkColor(arg):
