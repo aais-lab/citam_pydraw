@@ -25,7 +25,7 @@ def allTraceBack():
 def _TraceBack(level=2,limit=0):
     sys.tracebacklimit=limit
     print("\nTraceback (most recent call last):")
-    print("File \"" + stack()[level].filename + "\", line " + str(stack()[level].lineno) + ", in " + str(stack()[level][3])+"\n   " + sub("(\[)|(\])|(')|(\")",'',str(stack()[level][4]))[:-2])
+    print("File \"" + stack()[level].filename + "\", line " + str(stack()[level].lineno) + ", in " + str(stack()[level][3])+"\n   " + sub("^(\[)|(\])$|(')|(\")",'',str(stack()[level][4]))[:-2])
 
 # animation
 class _Config:
@@ -455,6 +455,11 @@ class Window:
         if not cls._instance:
             cls._instance = super(Window, cls).__new__(cls)
         return cls._instance
+    
+    def _handle_exception(self, exc, val, tb):
+        # if not _Config.IS_ALL_TRACE : _TraceBack()
+        sys.traceback.print_exception(exc, val, tb)
+        self._root.destroy()
      
     def __init__(self, width: int =500, height: int =500, background: str ="white") -> 'Window':
         self.title_text = None
@@ -467,6 +472,7 @@ class Window:
         _checkColor(background)
         
         Window._root = tkinter.Tk()
+        self._root.report_callback_exception = self._handle_exception
         _Config.FONTS = list(font.families(Window._root))
         Window._root.resizable(width=False, height=False)
         Window._root.geometry('{}x{}+0+0'.format(str(Window._canvas_width), str(Window._canvas_height)))
